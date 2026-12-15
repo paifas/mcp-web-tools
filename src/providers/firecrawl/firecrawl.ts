@@ -1,7 +1,24 @@
 import { z } from "zod";
 import type { ExtractProvider, ExtractParams } from "../extract-provider.js";
-import type { ExtractResponse, ExtractResult } from "../../types.js";
-import { chunk, sleep } from "../utils.js";
+import type { SearchProvider, SearchParams } from "../search-provider.js";
+import type { ExtractResponse, ExtractResult, SearchResponse } from "../../types.js";
+import { chunk, matchesDomain, sleep } from "../utils.js";
+import { isHttpUrl } from "../../utils/url.js";
+
+const searchResultSchema = z.object({
+  url: z.string().refine(isHttpUrl, "Expected an HTTP(S) result URL"),
+  title: z.string().nullish(),
+  description: z.string().nullish(),
+  snippet: z.string().nullish(),
+});
+
+const searchResponseSchema = z.object({
+  success: z.literal(true),
+  data: z.object({
+    web: z.array(searchResultSchema).optional(),
+    news: z.array(searchResultSchema).optional(),
+  }),
+});
 
 const scrapeResponseSchema = z.object({
   success: z.literal(true),
@@ -12,7 +29,7 @@ const scrapeResponseSchema = z.object({
 });
 
 const MAX_ATTEMPTS = 3;
-const SCRAPE_TIMEOUT_MS = 30_000;
+const REQUEST_TIMEOUT_MS = 30_000;
 const RETRY_FALLBACK_MS = 5_000;
 const RETRY_WAIT_BUDGET_MS = 15_000;
 
@@ -68,7 +85,7 @@ async function readErrorDetails(response: Response): Promise<string> {
 }
 
 /**
- * Firecrawl extract provider.
+ * Firecrawl search and extract provider.
  *
  * Supports hosted and custom v2-compatible endpoints. Authentication is optional;
  * when configured, the bearer key is sent to the selected endpoint.
@@ -76,26 +93,67 @@ async function readErrorDetails(response: Response): Promise<string> {
  * Uses /v2/scrape in a bounded-concurrency loop rather than /v2/batch/scrape
  * (which is async/job-ID-based — wrong shape for a synchronous MCP tool call).
  */
-export class FirecrawlProvider implements ExtractProvider {
+export class FirecrawlProvider implements SearchProvider, ExtractProvider {
   readonly name = "firecrawl";
+  private readonly baseUrl: string;
+  private readonly headers: Record<string, string> = { "Content-Type": "application/json" };
 
-  constructor(
-    private readonly baseUrl: string,
-    private readonly apiKey?: string,
-  ) {}
+  constructor(baseUrl: string, apiKey?: string) {
+    this.baseUrl = baseUrl.replace(/\/$/, "");
+    if (apiKey) this.headers.Authorization = `Bearer ${apiKey}`;
+  }
+
+  async search(params: SearchParams): Promise<SearchResponse> {
+    const source = params.topic === "news" ? "news" : "web";
+    const limit = params.maxResults ?? 5;
+    const res = await fetch(`${this.baseUrl}/v2/search`, {
+      method: "POST",
+      headers: this.headers,
+      body: JSON.stringify({
+        query: params.query,
+        limit,
+        sources: [source],
+        tbs: params.timeRange ? `qdr:${params.timeRange[0]}` : undefined,
+        enrichment: false,
+        highlights: false,
+      }),
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    });
+    if (!res.ok) {
+      const details = await readErrorDetails(res);
+      throw new Error(`Firecrawl search error (${res.status})${details ? `: ${details}` : ""}`);
+    }
+
+    const payload: unknown = await res.json().catch(() => {
+      throw new Error("Invalid Firecrawl search response: expected JSON.");
+    });
+    const parsed = searchResponseSchema.safeParse(payload);
+    const hits = parsed.success ? parsed.data.data[source] : undefined;
+    if (!hits) {
+      const details = providerErrorDetails(payload);
+      throw new Error(`Invalid Firecrawl search response: ${details ?? `expected ${source} results.`}`);
+    }
+
+    const { includeDomains, excludeDomains } = params;
+    const results = hits
+      .filter(
+        ({ url }) =>
+          (!includeDomains?.length || matchesDomain(url, includeDomains)) &&
+          (!excludeDomains?.length || !matchesDomain(url, excludeDomains)),
+      )
+      .slice(0, limit)
+      .map((hit) => ({ url: hit.url, title: hit.title || hit.url, snippet: hit.description || hit.snippet || "" }));
+    return { query: params.query, results };
+  }
 
   async extract(params: ExtractParams): Promise<ExtractResponse> {
-    const endpoint = `${this.baseUrl.replace(/\/$/, "")}/v2/scrape`;
-    const headers: Record<string, string> = { "Content-Type": "application/json" };
-    if (this.apiKey) headers.Authorization = `Bearer ${this.apiKey}`;
-
     const batches = chunk(params.urls, 5);
     const results: ExtractResult[] = [];
     const failedResults: ExtractResponse["failedResults"] = [];
 
     // Run batches sequentially, URLs within a batch in parallel.
     for (const batch of batches) {
-      const settled = await Promise.allSettled(batch.map((u) => this.scrapeOne(u, params, endpoint, headers)));
+      const settled = await Promise.allSettled(batch.map((url) => this.scrapeOne(url)));
       for (let i = 0; i < settled.length; i++) {
         const r = settled[i];
         if (r.status === "fulfilled") {
@@ -108,12 +166,7 @@ export class FirecrawlProvider implements ExtractProvider {
     return { results, failedResults };
   }
 
-  private async scrapeOne(
-    url: string,
-    params: ExtractParams,
-    endpoint: string,
-    headers: Record<string, string>,
-  ): Promise<ExtractResult> {
+  private async scrapeOne(url: string): Promise<ExtractResult> {
     const body = {
       url,
       formats: ["markdown"],
@@ -125,11 +178,11 @@ export class FirecrawlProvider implements ExtractProvider {
 
     let remainingWaitMs = RETRY_WAIT_BUDGET_MS;
     for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
-      const res = await fetch(endpoint, {
+      const res = await fetch(`${this.baseUrl}/v2/scrape`, {
         method: "POST",
-        headers,
+        headers: this.headers,
         body: JSON.stringify(body),
-        signal: AbortSignal.timeout(SCRAPE_TIMEOUT_MS),
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       });
 
       if (res.status === 429) {

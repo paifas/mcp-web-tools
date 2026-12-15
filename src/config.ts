@@ -15,7 +15,7 @@ function getPackageVersion(): string {
 }
 
 /** Supported search providers. Driven by WEBTOOLS_SEARCH_PROVIDER env var. */
-const SUPPORTED_SEARCH_PROVIDERS = ["tavily", "searxng"] as const;
+const SUPPORTED_SEARCH_PROVIDERS = ["firecrawl", "tavily", "searxng"] as const;
 export type SearchProviderName = (typeof SUPPORTED_SEARCH_PROVIDERS)[number];
 
 /** Supported extract providers. Driven by WEBTOOLS_EXTRACT_PROVIDER env var. */
@@ -27,14 +27,6 @@ const MAX_RESULTS_LIMIT = 20;
 
 const DEFAULT_FIRECRAWL_URL = "https://api.firecrawl.dev";
 
-/**
- * Default public SearXNG instance. Used when the user sets no SEARXNG_URL at all,
- * as a best-effort no-key starting point. Public instances are
- * volunteer-operated — availability and rate limits are not guaranteed.
- * Override with SEARXNG_URL (local container, different public instance, etc.).
- */
-const DEFAULT_SEARXNG_URL = "https://search.mdosch.de";
-
 export interface ServerConfig {
   searchProvider: SearchProviderName;
   /** Required when searchProvider = "tavily". */
@@ -43,7 +35,7 @@ export interface ServerConfig {
   searxngUrl?: string;
   /**
    * Extract provider. Derived when unset: tavily search → tavily extract,
-   * searxng search → firecrawl extract (best-effort keyless access).
+   * other search providers → firecrawl extract.
    */
   extractProvider: ExtractProviderName;
   /** Default: https://api.firecrawl.dev. Accepts any HTTP(S) URL. */
@@ -73,9 +65,9 @@ function parseNonNegInt(value: string | undefined, fallback: number, label: stri
 }
 
 export function loadConfig(): ServerConfig {
-  // Best-effort no-key defaults; provider availability and quotas are external.
-  // Set SEARXNG_URL to point at your own instance or a different public one.
-  const searchProvider = (process.env.WEBTOOLS_SEARCH_PROVIDER ?? "searxng") as SearchProviderName;
+  const searxngUrl = process.env.SEARXNG_URL;
+  const searchProvider = (process.env.WEBTOOLS_SEARCH_PROVIDER ??
+    (searxngUrl === undefined ? "firecrawl" : "searxng")) as SearchProviderName;
   if (!SUPPORTED_SEARCH_PROVIDERS.includes(searchProvider)) {
     throw new Error(
       `Invalid WEBTOOLS_SEARCH_PROVIDER value: "${process.env.WEBTOOLS_SEARCH_PROVIDER}". ` +
@@ -84,7 +76,6 @@ export function loadConfig(): ServerConfig {
   }
 
   const tavilyApiKey = process.env.TAVILY_API_KEY?.trim() || undefined;
-  const searxngUrl = process.env.SEARXNG_URL ?? DEFAULT_SEARXNG_URL;
   if (searchProvider === "tavily" && !tavilyApiKey) {
     throw new Error(
       "TAVILY_API_KEY environment variable is required when WEBTOOLS_SEARCH_PROVIDER=tavily. Get one at https://tavily.com",
@@ -92,8 +83,6 @@ export function loadConfig(): ServerConfig {
   }
 
   // Extract provider: explicit env wins, otherwise derive from search provider.
-  // searxng → firecrawl (keyless access subject to provider restrictions)
-  // tavily  → tavily (key reuse)
   const derivedDefault: ExtractProviderName = searchProvider === "tavily" ? "tavily" : "firecrawl";
   const extractProviderRaw = process.env.WEBTOOLS_EXTRACT_PROVIDER ?? derivedDefault;
   if (!SUPPORTED_EXTRACT_PROVIDERS.includes(extractProviderRaw as ExtractProviderName)) {
@@ -114,10 +103,13 @@ export function loadConfig(): ServerConfig {
         "Use a different extract provider or set the key.",
     );
   }
-  if (searchProvider === "searxng" && !isHttpUrl(searxngUrl)) {
-    throw new Error("Invalid SEARXNG_URL. Use an HTTP(S) URL without embedded credentials.");
+  if (searchProvider === "searxng" && (!searxngUrl || !isHttpUrl(searxngUrl))) {
+    throw new Error(
+      "SEARXNG_URL must be an HTTP(S) URL without embedded credentials when using SearXNG search. " +
+        "Use an instance with JSON enabled, or switch WEBTOOLS_SEARCH_PROVIDER to firecrawl or tavily.",
+    );
   }
-  if (extractProvider === "firecrawl" && !isHttpUrl(firecrawlUrl)) {
+  if ((searchProvider === "firecrawl" || extractProvider === "firecrawl") && !isHttpUrl(firecrawlUrl)) {
     throw new Error("Invalid FIRECRAWL_URL. Use an HTTP(S) URL without embedded credentials.");
   }
 

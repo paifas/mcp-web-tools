@@ -17,6 +17,7 @@ prompt-injection filter or guarantee safe rendering of arbitrary Markdown.
 | --- | --- |
 | Tavily search | Query and search options to `api.tavily.com`; Tavily can generate the optional answer |
 | SearXNG search | Query/options in the URL to the configured instance, which queries its configured upstream search engines |
+| Firecrawl search (default) | Query and search options to the configured Firecrawl endpoint (Firecrawl Cloud by default) |
 | Tavily reading | Target URLs and extraction options to Tavily |
 | Firecrawl reading | Target URLs and scrape options to the configured Firecrawl endpoint; that service fetches targets |
 | `credit_balance` with Tavily search | Authenticated usage request to Tavily |

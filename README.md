@@ -1,96 +1,82 @@
 # mcp-web-tools
 
-Give a budget or local-model assistant a **search → read → cite** workflow over MCP.
-Search for sources, read selected pages as Markdown, and use the existing GitHub
-tools when the source is a repository. Search and reading have independently
-configurable providers.
+Give your local or hosted assistant a **search → read → cite** workflow over MCP.
+Search the web, read selected pages as Markdown, and look up files, issues,
+and pull requests on GitHub. The reader limits how much text each page adds
+to the model's context.
 
 ## Install
 
 You need **Node.js ≥22.13.0**, npm, and a client that can launch local MCP servers
-over stdio. No global npm installation or Docker is needed for the hosted setup.
+over stdio. The default uses Firecrawl Cloud for search and reading without an
+API key or Docker, subject to [daily per-IP request and credit limits](https://docs.firecrawl.dev/rate-limits#keyless-no-api-key).
 
-### One free Tavily key for search and reading
+**Use version 0.9.0 or later for the keyless quickstart.** If `npm view mcp-web-tools version`
+still shows `0.7.1`, [build from this checkout](docs/clients.md#run-this-checkout).
+That npm release points search at a retired public instance and reading at Firecrawl v1.
 
-1. Get a key from [Tavily](https://app.tavily.com).
-2. Add the following **illustrative configuration** to a client using
-   `mcpServers` notation, such as LM Studio. Replace the placeholder locally;
-   keep the key out of source control. Merge the entry if the file already has servers.
-3. Connect the server and confirm that `web_search` and `web_read` appear.
+Add this entry to an `mcpServers` config, such as LM Studio's `mcp.json`:
 
 ```json
 {
   "mcpServers": {
     "mcp-web-tools": {
       "command": "npx",
-      "args": ["-y", "mcp-web-tools"],
-      "env": {
-        "WEBTOOLS_SEARCH_PROVIDER": "tavily",
-        "TAVILY_API_KEY": "tvly-REPLACE_WITH_YOUR_KEY"
-      }
+      "args": ["-y", "mcp-web-tools"]
     }
   }
 }
 ```
 
-Selecting Tavily for search also selects it for reading unless you explicitly
-override `WEBTOOLS_EXTRACT_PROVIDER`. Both reuse the same key.
+After 0.9.0 is available on npm, you can also
+[add it to LM Studio](https://lmstudio.ai/install-mcp?name=mcp-web-tools&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsIm1jcC13ZWItdG9vbHNAMC45LjAiXX0%3D)
+or use the [OpenCode CLI quickstart](docs/clients.md#opencode-cli-quickstart).
+See [client setup](docs/clients.md) for other clients. Once connected, try:
 
-**Tavily documents 1,000 free credits every month, with no credit card required**
-([policy checked 2026-11-20](https://docs.tavily.com/documentation/api-credits)).
-Search and reading share those credits: basic search costs 1 credit; basic
-extraction costs 1 credit per 5 successful URL extractions. A credit is not a
-complete research task. Model inference is separate, and provider policies can change.
-Check your provider dashboard before enabling paid capacity.
+> Use `web_search` to find the official MCP specification for tools. Use
+> `web_read` on one result, tell me what `tools/list` does, and cite the source URL.
 
-See [client setup](docs/clients.md) for LM Studio's `mcp.json` editor,
-OpenCode V2's different `mcp.servers` shape, and a generic stdio recipe.
-These instructions are documentation-based, not a verified client/model compatibility matrix.
+### Focused reads with one Tavily key
 
-**Checkout versus npm:** the [changelog](CHANGELOG.md) describes each release.
-`npx` runs the published package, which can lag this source tree between releases.
-To run the latest source, [build from the checkout](docs/clients.md#run-this-checkout).
+If your model has a small context window, use Tavily and pass `query` to `web_read`
+to return relevant passages. Set `WEBTOOLS_SEARCH_PROVIDER=tavily` and
+`TAVILY_API_KEY` in your client's [server environment](docs/clients.md). Search
+and reading share the same key and allowance. Tavily documents
+[1,000 free credits per month](https://docs.tavily.com/documentation/api-credits)
+with no credit card required. Basic search costs one credit; basic extraction
+costs one credit per five successful URL extractions.
 
 ## How it works
 
 1. Call `web_search` with a focused query and a small `maxResults`.
-2. Choose useful sources, then call `web_read` with their URLs. Pass `query`
-   with what you want to find, and Tavily returns only the relevant passages
-   instead of the whole page, at no extra cost.
+2. Choose useful sources, then call `web_read` with their URLs. With Tavily,
+   pass `query` to retrieve relevant passages at the same credit cost.
 3. Ask the assistant to cite those URLs and distinguish evidence from inference.
 
-Each page is limited to 20,000 characters, cut at a paragraph boundary with a
-notice, so a long page cannot silently fill the context. See
-[tool contracts](docs/tools.md) for the `query` option and the length limit.
-Model tool-use quality depends on the model and client.
+By default, `web_read` returns up to 20,000 characters of page content per URL
+and adds a notice when it truncates a page. See the [tool reference](docs/tools.md)
+for the `query` option and how to change the limit.
 
-## Example Output
+## Live example
 
-**Illustrative tool call and output, not a live result or benchmark:**
+On 2026-12-15, an MCP client ran the packed 0.9.0 build with no provider
+settings. This request returned three sources:
 
 ```json
 {
   "name": "web_search",
   "arguments": {
-    "query": "example documentation",
-    "maxResults": 1,
-    "includeAnswer": false
+    "query": "site:modelcontextprotocol.io MCP tools specification tools/list",
+    "maxResults": 3
   }
 }
 ```
 
-```text
-### 1. [Example documentation](https://example.com/docs)
-> An illustrative search snippet.
-
----
-
-Sources:
-- [Example documentation](https://example.com/docs)
-```
-
-Then read a selected source with
-`web_read({"urls":["https://example.com/docs"]})`.
+The first result was the [MCP tools specification](https://modelcontextprotocol.io/specification/2026-07-28/server/tools).
+`web_read` retrieved the Markdown explaining that servers advertising the
+`tools` capability must respond to `tools/list` requests. The tool also reported
+that it returned 19,806 of 225,069 page characters. This verifies the tool calls
+directly over MCP; model behavior varies by client and model.
 
 ## Customizing backends
 
@@ -101,15 +87,13 @@ Then read a selected source with
 
 | Setup | Search / reading | What to expect |
 | --- | --- | --- |
-| Recommended hosted start | Tavily / Tavily | One key; recurring free allowance shared across operations |
-| Runtime defaults, no environment settings | Public SearXNG / keyless Firecrawl Cloud | Best-effort: public-instance access and daily per-IP scraping caps |
+| Default, no environment settings | Keyless Firecrawl Cloud / Firecrawl Cloud | Daily per-IP request and credit caps |
+| Hosted with focused reads | Tavily / Tavily | One key; recurring free allowance shared across operations |
 | Optional self-hosted setup | Your SearXNG / your compatible Firecrawl v2 | Operate infrastructure; outbound search and scraping traffic still required |
 
-Runtime defaults remain `https://search.mdosch.de` for SearXNG and
-`https://api.firecrawl.dev` for Firecrawl. Public SearXNG instances can disable
-JSON or throttle requests. Firecrawl's [keyless policy](https://docs.firecrawl.dev/rate-limits#keyless-no-api-key)
-has daily request **and** credit caps per IP; it is not a 1,000-credit monthly allowance.
-There is no automatic provider or paid fallback.
+Set `SEARXNG_URL` to keep using a SearXNG instance with JSON enabled. A configured
+Firecrawl key is used for both operations when Firecrawl supplies both. Provider
+failures are returned to the client; the server does not switch providers.
 
 <a id="environment-variables"></a>
 <a id="use-a-different-searxng-instance"></a>

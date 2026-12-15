@@ -61,8 +61,9 @@ storage, and recovery before wider use.
 
 Ordinary Markdown scraping does not require a paid LLM. Firecrawl's separate
 LLM-backed extraction features and optional proxy/parsing services have other
-requirements and data flows. This package uses the Markdown scrape route only;
-self-hosting does not imply every Firecrawl Cloud capability is available.
+requirements and data flows. The setup below uses Firecrawl for Markdown
+scraping and SearXNG for search. If you select Firecrawl for search as well,
+verify that your deployment provides `/v2/search` before connecting the client.
 
 ### Connect your verified services
 

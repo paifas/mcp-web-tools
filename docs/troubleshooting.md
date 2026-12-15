@@ -40,7 +40,7 @@ automatically reloads MCP configuration after saving it.
 - **Balance appears available but calls fail:** `credit_balance` reports account
   plan allowance only. It is not a spendable balance for every key.
 - **Balance unsupported with Tavily reading:** the usage tool follows the
-  **search** provider. SearXNG search plus Tavily reading still returns unsupported.
+  **search** provider. SearXNG or Firecrawl search plus Tavily reading still returns unsupported.
 
 Tavily's recurring free credits are shared by search and extraction. See the
 [current policy](https://docs.tavily.com/documentation/api-credits); this package
@@ -54,7 +54,9 @@ access controls; check the instance's policy rather than assuming a settings bug
 
 For 429, wait or configure limits appropriate to your own deployment. Do not
 bypass a public operator's restrictions. Use an instance you are authorized to
-query, or explicitly select Tavily. The bundled public instance is best-effort.
+query, or explicitly select Firecrawl or Tavily. The old `search.mdosch.de`
+default redirects to an instance directory. If it appears in your settings,
+remove it to use the Firecrawl default, or set a working `SEARXNG_URL`.
 
 If a reverse proxy serves SearXNG under `/searx/`, the adapter currently drops
 that prefix and calls `/search` on the origin. Use an origin-root endpoint or a
@@ -65,12 +67,13 @@ dedicated hostname.
 - **429:** keyless Cloud access has daily per-IP request and credit caps.
   Shared public IPs can share those limits. There is no promised keyless
   monthly quota. Follow the provider's wait/reset information; a key's account
-  limits may also apply.
+  limits may also apply. Search reports the error immediately; reads may retry
+  within the bounds below.
 - **Retry budget exhausted:** at most 3 attempts and 15 seconds of total retry
   waiting per URL are allowed. A longer valid `Retry-After` causes failure,
   rather than an early retry. The provider may require a much longer wait.
-- **404:** check that the base URL excludes `/v2/scrape` and that the deployment
-  supports the v2 route.
+- **404:** check that the base URL excludes `/v2` and that the deployment
+  supports `/v2/search` or `/v2/scrape` for the selected operation.
 - **410 from hosted v1:** the official retirement is **2026-12-10 15:00 UTC**.
   Confirm which package/build your client actually launches; this checkout
   uses v2. See [migration notes](self-hosting.md#migrating-a-v1-deployment).

@@ -11,12 +11,12 @@ reloads MCP servers when you save it.
 
 | Variable | Default | Contract |
 | --- | --- | --- |
-| `WEBTOOLS_SEARCH_PROVIDER` | `searxng` | `searxng` or `tavily` |
-| `WEBTOOLS_EXTRACT_PROVIDER` | Derived | `tavily`, `firecrawl`, or `none`. When unset, Tavily search selects Tavily reading; SearXNG search selects Firecrawl reading |
+| `WEBTOOLS_SEARCH_PROVIDER` | `firecrawl`, or `searxng` if `SEARXNG_URL` is set | `firecrawl`, `searxng`, or `tavily` |
+| `WEBTOOLS_EXTRACT_PROVIDER` | Derived | `tavily`, `firecrawl`, or `none`. When unset, Tavily search selects Tavily reading; otherwise the reader uses Firecrawl |
 | `TAVILY_API_KEY` | Unset | Required if either selected provider is Tavily; the same key serves both |
-| `SEARXNG_URL` | `https://search.mdosch.de` | SearXNG base URL; instance must support JSON search |
-| `FIRECRAWL_URL` | `https://api.firecrawl.dev` | Firecrawl base URL, without `/v2/scrape`; deployment must support v2 |
-| `FIRECRAWL_API_KEY` | Unset | Optional bearer token. When set, it is sent to the configured Firecrawl endpoint, including a custom endpoint |
+| `SEARXNG_URL` | Unset | Required for SearXNG search; instance must support JSON search |
+| `FIRECRAWL_URL` | `https://api.firecrawl.dev` | Firecrawl base URL, without `/v2`, shared by Firecrawl search and reading |
+| `FIRECRAWL_API_KEY` | Unset | Optional bearer token for both Firecrawl operations, including on custom endpoints |
 | `GITHUB_TOKEN` | Unset | Optional for public directory/file/issue/PR access; required for code search. Token permissions can also allow private repository access |
 | `WEBTOOLS_MAX_RESULTS` | `5` | Default `web_search.maxResults`; integer from 1 through 20 |
 | `WEBTOOLS_SEARCH_DEPTH` | `basic` | Default `web_search.searchDepth`: `basic`, `fast`, `ultra-fast`, or `advanced` |
@@ -42,7 +42,7 @@ configuration, not network trust: see [Security](../SECURITY.md).
 - **SearXNG:** requests go to `/search` at the configured origin. A reverse-proxy
   prefix such as `https://example.com/searx/` is not preserved. Expose it at an
   origin's root or use a dedicated hostname.
-- **Firecrawl:** `/v2/scrape` is appended to the base URL. Use
+- **Firecrawl:** `/v2/search` or `/v2/scrape` is appended to the base URL. Use
   `http://localhost:3002`, not `http://localhost:3002/v2`.
 - **Tavily and GitHub:** use their fixed public API endpoints; this package does
   not expose environment settings for alternate endpoints.
@@ -54,17 +54,18 @@ Use them in the `env` or `environment` object appropriate to your [client](clien
 
 | Search | Reading | Settings |
 | --- | --- | --- |
-| Public SearXNG | Keyless Firecrawl Cloud | None; best-effort runtime defaults |
+| Keyless Firecrawl Cloud | Keyless Firecrawl Cloud | None; daily per-IP limits apply |
+| Firecrawl Cloud with a key | Firecrawl Cloud with a key | `FIRECRAWL_API_KEY=…` |
 | Tavily | Tavily | `WEBTOOLS_SEARCH_PROVIDER=tavily`, `TAVILY_API_KEY=…` |
-| SearXNG | Tavily | `WEBTOOLS_EXTRACT_PROVIDER=tavily`, `TAVILY_API_KEY=…` |
+| SearXNG | Tavily | `SEARXNG_URL=…`, `WEBTOOLS_EXTRACT_PROVIDER=tavily`, `TAVILY_API_KEY=…` |
 | Tavily | Firecrawl | `WEBTOOLS_SEARCH_PROVIDER=tavily`, `TAVILY_API_KEY=…`, `WEBTOOLS_EXTRACT_PROVIDER=firecrawl` |
-| SearXNG | Keyed Firecrawl Cloud | `FIRECRAWL_API_KEY=…` |
+| SearXNG | Keyed Firecrawl Cloud | `SEARXNG_URL=…`, `FIRECRAWL_API_KEY=…` |
 | Your SearXNG | Your Firecrawl | `SEARXNG_URL=http://localhost:8080`, `FIRECRAWL_URL=http://localhost:3002` |
-| Either | Disabled | `WEBTOOLS_EXTRACT_PROVIDER=none`, plus any settings needed by search |
+| Any | Disabled | `WEBTOOLS_EXTRACT_PROVIDER=none`, plus any settings needed by search |
 
-The self-hosted row assumes the default search selection. If your client already
-sets Tavily, explicitly set `WEBTOOLS_SEARCH_PROVIDER=searxng` and
-`WEBTOOLS_EXTRACT_PROVIDER=firecrawl`. A provider failure never switches providers.
+An explicit provider setting takes precedence over `SEARXNG_URL`. If a custom
+`FIRECRAWL_URL` only supports `/v2/scrape`, select SearXNG or Tavily for search.
+A provider failure never switches providers.
 
 ## Cache behavior
 

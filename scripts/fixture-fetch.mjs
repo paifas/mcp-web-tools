@@ -6,6 +6,9 @@ globalThis.fetch = (input, init) => {
   if (url.hostname === "api.tavily.com") {
     return fetchOriginal(`${origin}/tavily${url.pathname}${url.search}`, init);
   }
+  if (url.origin === "https://api.firecrawl.dev") {
+    return fetchOriginal(`${origin}${url.pathname}${url.search}`, init);
+  }
   if (url.origin === origin) return fetchOriginal(input, init);
   throw new Error(`Smoke test blocked external fetch to ${url.origin}`);
 };

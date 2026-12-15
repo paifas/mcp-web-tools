@@ -24,6 +24,7 @@ the tools, not a model or chat UI.
 | `scripts/smoke.mjs`, `scripts/fixture-fetch.mjs` | Installs a local package tarball and tests it against controlled HTTP fixtures |
 | `.github/workflows/checks.yml` | Linux CI checks on Node 22, 24, and 26 |
 | `package.json`, `package-lock.json` | Package metadata/scripts/publish allowlist and exact dependency graph |
+| `server.json` | Official MCP Registry metadata for the npm release |
 | `tsconfig.json`, `eslint.config.js`, `.prettierrc`, `.prettierignore` | Compiler, lint, and formatting settings |
 | `README.md` | Short introduction and recommended free-tier setup |
 | `docs/clients.md`, `configuration.md`, `tools.md` | Client setup, environment settings, and tool contracts |
@@ -135,7 +136,11 @@ observations, and whether the evidence was live or mocked. Live checks can
 consume allowance and should be separate from routine tests.
 
 Running validation does not publish a release. Versioning, tagging, and npm
-publication are separate maintainer actions.
+publication are separate maintainer actions. Keep both versions in `server.json`
+in sync with `package.json`. After that version is public on npm, follow the
+[MCP Registry publishing guide](https://modelcontextprotocol.io/registry/quickstart)
+to register `io.github.paifas/mcp-web-tools` using the GitHub repository owner's
+namespace.
 
 For behavioral context, see the [tool contracts](docs/tools.md).
 For sensitive reports, see [Security](SECURITY.md).

@@ -60,19 +60,31 @@ describe("loadConfig extract provider derivation", () => {
     expect(c.firecrawlUrl).toBe("http://localhost:3002");
   });
 
-  it("defaults SEARXNG_URL to public instance when unset", () => {
+  it("requires an instance URL when SearXNG is selected explicitly", () => {
     process.env = { ...process.env, WEBTOOLS_SEARCH_PROVIDER: "searxng" };
     delete process.env.SEARXNG_URL;
-    const c = loadConfig();
-    expect(c.searxngUrl).toBe("https://search.mdosch.de");
+    expect(() => loadConfig()).toThrow(/SEARXNG_URL/);
   });
 
   it("works with zero env vars (full zero-config)", () => {
     process.env = {};
-    const c = loadConfig();
-    expect(c.searchProvider).toBe("searxng");
-    expect(c.searxngUrl).toBe("https://search.mdosch.de");
-    expect(c.extractProvider).toBe("firecrawl");
+    expect(loadConfig()).toMatchObject({
+      searchProvider: "firecrawl",
+      extractProvider: "firecrawl",
+      firecrawlUrl: "https://api.firecrawl.dev",
+      firecrawlApiKey: undefined,
+      searxngUrl: undefined,
+    });
+  });
+
+  it("uses an explicit Firecrawl selection even if SEARXNG_URL is set", () => {
+    process.env = { WEBTOOLS_SEARCH_PROVIDER: "firecrawl", SEARXNG_URL: "unused" };
+    expect(loadConfig().searchProvider).toBe("firecrawl");
+  });
+
+  it("validates the Firecrawl URL when only its search is enabled", () => {
+    process.env = { WEBTOOLS_EXTRACT_PROVIDER: "none", FIRECRAWL_URL: "invalid" };
+    expect(() => loadConfig()).toThrow("FIRECRAWL_URL");
   });
 
   it("requires TAVILY_API_KEY when extract=tavily", () => {

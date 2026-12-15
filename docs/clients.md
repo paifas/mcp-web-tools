@@ -25,6 +25,19 @@ If your client can't open a file, make the model use `query` on `web_read`: with
 it, Tavily returns only the relevant passages (about 2 KB instead of 71 KB on one
 tested page). The server also cuts each page at 20,000 characters and says so.
 
+## OpenCode CLI quickstart
+
+Once 0.9.0 is available on npm, run this from the project where you want web
+tools. Add `--global` before `--` if you want them in every project.
+
+```sh
+opencode mcp add mcp-web-tools -- npx -y mcp-web-tools@0.9.0
+opencode mcp list
+```
+
+Use the [local build instructions](#run-this-checkout) to try it before the npm
+release.
+
 ## Two configuration shapes
 
 Clients differ only in where the config file lives and which of two shapes it
@@ -32,7 +45,8 @@ uses. Find your client in the table below and copy that shape.
 
 ### Shape A: `mcpServers`
 
-Used by Claude Code, Cline, and LM Studio. Complete file:
+Used by Claude Code, Cline, and LM Studio. This example opts into Tavily; for
+keyless Firecrawl with 0.9.0 or later, omit `env`. Complete file:
 
 ```json
 {
@@ -55,7 +69,8 @@ inside it rather than pasting a second one.
 ### Shape B: `mcp.servers`
 
 Used by OpenCode V2 and Kilo Code. The server sits under `mcp` and uses
-`environment`. Complete file:
+`environment`. For keyless Firecrawl with 0.9.0 or later, omit `environment`.
+Complete Tavily example:
 
 ```json
 {
@@ -97,7 +112,7 @@ Sources: [Claude Code](https://code.claude.com/docs/en/mcp),
 
 **Claude Code.** A project `.mcp.json` asks for approval the first time you run
 `claude` in that folder. To register it without editing JSON:
-`claude mcp add mcp-web-tools --env TAVILY_API_KEY=… -- npx -y mcp-web-tools`.
+`claude mcp add mcp-web-tools --env WEBTOOLS_SEARCH_PROVIDER=tavily --env TAVILY_API_KEY=… -- npx -y mcp-web-tools`.
 Claude Code may defer loading MCP tools behind a tool search; that is normal. It
 saves large tool results to disk and shows a preview, and the model can read the
 file.
@@ -136,7 +151,8 @@ Prefer not to store the key in a file that might be committed:
 <a id="run-this-checkout"></a>
 
 `npx -y mcp-web-tools` runs the latest published release and may contact the
-registry on first use. For a reproducible setup, pin it: `mcp-web-tools@0.8.0`.
+registry on first use. The keyless quickstart requires 0.9.0 or later. Once
+available on npm, you can pin it with `mcp-web-tools@0.9.0`.
 
 To run a source checkout instead of a published release:
 
@@ -146,24 +162,21 @@ npm run build
 ```
 
 Then launch the compiled entry point directly instead of via `npx`. In shape A,
-use this entry (replace both paths and the key):
+use this keyless entry (replace both paths):
 
 ```json
 {
   "mcp-web-tools": {
     "command": "/absolute/path/to/node",
-    "args": ["/absolute/path/to/mcp-web-tools/build/index.js"],
-    "env": {
-      "WEBTOOLS_SEARCH_PROVIDER": "tavily",
-      "TAVILY_API_KEY": "tvly-REPLACE_WITH_YOUR_KEY"
-    }
+    "args": ["/absolute/path/to/mcp-web-tools/build/index.js"]
   }
 }
 ```
 
 In shape B, set `"command"` to
-`["/absolute/path/to/node", "/absolute/path/to/mcp-web-tools/build/index.js"]`
-and keep the `environment` object. Rebuild and reconnect after source changes.
+`["/absolute/path/to/node", "/absolute/path/to/mcp-web-tools/build/index.js"]`.
+Add the provider environment above if you want Tavily. Rebuild and reconnect
+after source changes.
 The [contributor checks](../CONTRIBUTING.md) run without provider keys.
 
 ## Verify the connection and workflow

@@ -8,6 +8,8 @@ Nothing yet.
 
 ### Added
 
+- `web_search` supports Firecrawl v2, including its keyless Cloud endpoint.
+- Added MCP Registry metadata for `io.github.paifas/mcp-web-tools`.
 - `web_read` accepts an optional **`query`**: what to find on the page. Tavily
   then returns only the most relevant passages instead of the whole page, for the
   same credit cost. On one documentation page this reduced the result from
@@ -19,6 +21,14 @@ Nothing yet.
 
 ### Changed
 
+- With no provider settings, both web tools use Firecrawl v2. The previous
+  public SearXNG endpoint redirects to an instance directory. Existing
+  `SEARXNG_URL` configurations still select SearXNG unless overridden.
+  If you explicitly select SearXNG, supply a JSON-enabled instance URL.
+- When Firecrawl is selected for search, it uses the same `FIRECRAWL_URL` and
+  `FIRECRAWL_API_KEY` settings as extraction. Firecrawl Cloud applies daily
+  per-IP quotas in keyless mode; a custom endpoint needs `/v2/search` to
+  supply search. To use it only for reading, configure SearXNG or Tavily search.
 - **Firecrawl now always requests `onlyMainContent: true`**, a deterministic
   filter that removes navigation, headers and footers. Previously only
   `extractDepth: "advanced"` enabled it. `extractDepth` no longer affects

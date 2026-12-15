@@ -14,33 +14,33 @@ const webSearchSchema = {
   searchDepth: z
     .enum(["advanced", "basic", "fast", "ultra-fast"])
     .optional()
-    .describe("Tavily only: basic/fast/ultra-fast (1 credit) or advanced (2 credits). Ignored by SearXNG."),
+    .describe("Tavily only: basic/fast/ultra-fast (1 credit) or advanced (2 credits)."),
   topic: z
     .enum(["general", "news", "finance"])
     .optional()
-    .describe("Search category. SearXNG maps finance to general."),
+    .describe("Search category. Finance maps to general unless using Tavily."),
   timeRange: z.enum(["day", "week", "month", "year"]).optional().describe("Time range filter for results"),
-  startDate: z.iso.date().optional().describe("Tavily start date (YYYY-MM-DD). Ignored by SearXNG."),
-  endDate: z.iso.date().optional().describe("Tavily end date (YYYY-MM-DD). Ignored by SearXNG."),
+  startDate: z.iso.date().optional().describe("Tavily only: start date (YYYY-MM-DD)."),
+  endDate: z.iso.date().optional().describe("Tavily only: end date (YYYY-MM-DD)."),
   includeDomains: z.array(z.string()).optional().describe("Only include results from these domains"),
   excludeDomains: z.array(z.string()).optional().describe("Exclude results from these domains"),
-  includeAnswer: z.boolean().optional().describe("Tavily AI-generated answer (default: true). Ignored by SearXNG."),
+  includeAnswer: z.boolean().optional().describe("Tavily only: AI-generated answer (default: true)."),
 };
 
 export function registerWebSearchTool(server: McpServer, config: ServerConfig, provider: SearchProvider) {
   server.tool(
     "web_search",
     `Search the web using ${provider.name}. Returns titles, URLs, and snippets. ` +
-      (provider.name === "searxng"
-        ? "Domain filters are post-filtered and may return fewer results. Search depth, explicit start/end dates and AI answers are ignored; finance maps to general. Time filtering depends on the instance and engines."
-        : "Supports domain, topic, date and depth filters. Optional answers are provider-generated, not source evidence."),
+      (provider.name === "tavily"
+        ? "Supports domain, topic, date and depth filters. Optional answers are provider-generated, not source evidence."
+        : "Domain filters are applied after search and may return fewer results. Search depth, explicit start/end dates and AI answers are ignored; finance maps to general. Time filtering depends on the provider."),
     {
       ...webSearchSchema,
       maxResults: webSearchSchema.maxResults.describe(`Maximum results (default: ${config.defaultMaxResults}, 1–20)`),
       searchDepth: webSearchSchema.searchDepth.describe(
         provider.name === "tavily"
           ? `Tavily depth (default: ${config.defaultSearchDepth}): basic/fast/ultra-fast cost 1 credit, advanced costs 2.`
-          : "Ignored by SearXNG.",
+          : `Ignored by ${provider.name}.`,
       ),
     },
     async (params) => {

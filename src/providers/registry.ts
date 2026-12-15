@@ -14,6 +14,8 @@ import { FirecrawlProvider } from "./firecrawl/firecrawl.js";
  */
 export function createSearchProvider(config: ServerConfig): SearchProvider {
   switch (config.searchProvider) {
+    case "firecrawl":
+      return new FirecrawlProvider(config.firecrawlUrl, config.firecrawlApiKey);
     case "tavily": {
       if (!config.tavilyApiKey) {
         throw new Error("TAVILY_API_KEY is required for the tavily search provider");

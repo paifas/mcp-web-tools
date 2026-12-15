@@ -39,6 +39,55 @@ describe("FirecrawlProvider", () => {
     mockResponse(200, { success: true, data: { markdown } });
   }
 
+  it("maps news snippets and applies both domain filters on a keyed v2 search", async () => {
+    const keyed = new FirecrawlProvider("https://example.com/proxy/", "test-key");
+    const included = { url: "https://docs.example.org/article", title: "Article", snippet: "News evidence" };
+    mockResponse(200, {
+      success: true,
+      data: {
+        news: [included, { url: "https://blog.example.org/ad" }, { url: "https://elsewhere.test/article" }],
+      },
+    });
+
+    expect(
+      await keyed.search({
+        query: "fixture",
+        topic: "news",
+        timeRange: "month",
+        maxResults: 3,
+        includeDomains: ["example.org"],
+        excludeDomains: ["blog.example.org"],
+      }),
+    ).toEqual({ query: "fixture", results: [included] });
+    expect(fetchMock).toHaveBeenCalledWith(
+      "https://example.com/proxy/v2/search",
+      expect.objectContaining({
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer test-key" },
+      }),
+    );
+    expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body))).toEqual({
+      query: "fixture",
+      sources: ["news"],
+      tbs: "qdr:m",
+      limit: 3,
+      highlights: false,
+      enrichment: false,
+    });
+  });
+
+  it("distinguishes an empty search from malformed results and a quota error", async () => {
+    mockResponse(200, { success: true, data: { web: [] } });
+    await expect(provider.search({ query: "fixture" })).resolves.toEqual({ query: "fixture", results: [] });
+
+    mockResponse(200, { success: true, data: {} });
+    await expect(provider.search({ query: "fixture" })).rejects.toThrow(/expected web results/);
+
+    mockResponse(429, { error: "daily keyless limit" });
+    await expect(provider.search({ query: "fixture" })).rejects.toThrow(/429.*daily keyless limit/);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
   it("uses hosted v2, maps the source URL, and keeps a 30-second fetch timeout", async () => {
     mockResponse(200, {
       success: true,

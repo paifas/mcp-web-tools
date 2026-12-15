@@ -11,26 +11,26 @@ All examples in this guide are **illustrative inputs**, not live-verified result
 
 ## `web_search`
 
-Search with the configured Tavily or SearXNG provider. Returns numbered titles,
-URLs, snippets, and a Sources list. Tavily can also return an AI-generated answer.
+Search with Firecrawl, Tavily, or SearXNG. Returns numbered titles, URLs, snippets
+when available, and a Sources list. Tavily can also return an AI-generated answer.
 
 | Parameter | Type | Default | Contract |
 | --- | --- | --- | --- |
 | `query` | string | Required | Trimmed, nonempty query |
 | `maxResults` | integer | `WEBTOOLS_MAX_RESULTS` (`5`) | 1–20; providers/filtering may return fewer |
 | `searchDepth` | enum | `WEBTOOLS_SEARCH_DEPTH` (`basic`) | `basic`, `fast`, `ultra-fast`, `advanced`; Tavily only |
-| `topic` | enum | `general` | `general`, `news`, `finance`; SearXNG maps finance to general |
+| `topic` | enum | `general` | `general`, `news`, `finance`; only Tavily has a separate finance topic |
 | `timeRange` | enum | Unset | `day`, `week`, `month`, `year`; provider/engine support varies |
 | `startDate` | string | Unset | Real calendar date, `YYYY-MM-DD`; Tavily only |
 | `endDate` | string | Unset | Real calendar date, `YYYY-MM-DD`; Tavily only |
 | `includeDomains` | string[] | Unset | Domains to include, such as `["example.com"]` |
 | `excludeDomains` | string[] | Unset | Domains to exclude |
-| `includeAnswer` | boolean | `true` | Request a Tavily-generated answer; ignored by SearXNG |
+| `includeAnswer` | boolean | `true` | Request a Tavily-generated answer; Tavily only |
 
-When both dates are set, `startDate` must be on or before `endDate`. Calendar
-validation still applies when SearXNG is selected, even though it ignores dates.
-Tavily's published domain limits are 300 included and 150 excluded domains;
-provider restrictions apply in addition to the MCP schema.
+When both dates are set, `startDate` must be on or before `endDate`.
+Firecrawl limits search queries to 500 characters. Its domain filters apply
+to returned results, so a filtered search may return fewer than `maxResults`.
+Tavily's published domain limits are 300 included and 150 excluded domains.
 
 ```json
 {
@@ -153,7 +153,7 @@ No parameters. Uses the **search provider**, not the extraction provider.
 
 - With Tavily search, reports the account plan, plan usage/limit/remainder, and
   operation breakdown returned by Tavily.
-- With SearXNG search, returns an unsupported-operation error, even if reading
+- With SearXNG or Firecrawl search, returns an unsupported-operation error, even if reading
   uses Tavily.
 
 The remainder is **account-plan allowance**, not a guarantee of capacity for the
@@ -248,23 +248,23 @@ not imply identical capabilities.
 
 | Capability | Tavily | SearXNG | Firecrawl |
 | --- | --- | --- | --- |
-| Web search | Yes | Yes | Not used for search |
+| Web search | Yes | Yes | Yes, v2 search |
 | Page reading | Yes | No | Yes, v2 scrape |
-| `includeAnswer` | Provider-generated answer | Ignored | Not applicable |
-| Domain filters | Native provider filters | Post-filtered; can return fewer results | Not applicable |
-| `searchDepth` | Forwarded | Ignored | Not applicable |
-| `topic=finance` | Forwarded | Maps to general | Not applicable |
-| `startDate`, `endDate` | Forwarded | Ignored | Not applicable |
-| `timeRange` | Forwarded | Forwarded; instance/engine support varies, including `week` | Not applicable |
+| `includeAnswer` | Provider-generated answer | Ignored | Ignored |
+| Domain filters | Native provider filters | Post-filtered; can return fewer results | Post-filtered; can return fewer results |
+| `searchDepth` | Forwarded | Ignored | Ignored |
+| `topic=finance` | Forwarded | Maps to general | Maps to general |
+| `startDate`, `endDate` | Forwarded | Ignored | Ignored |
+| `timeRange` | Forwarded | Forwarded; instance/engine support varies, including `week` | Passed as Firecrawl's `tbs` parameter |
 | `extractDepth=advanced` | Provider advanced extraction (2 credits per 5 URLs) | Not applicable | No effect |
 | `query` on reads | Returns up to 3 relevant passages instead of the page, same cost | Not applicable | Ignored |
 | `includeImages` on reads | Image URL list under each page | Not applicable | Ignored |
 | Boilerplate removal | Not guaranteed | Not applicable | Always on (`onlyMainContent: true`) |
 | `credit_balance` | When selected for search | Unsupported error | Not supported |
 
-Provider contracts checked 2026-11-20 (Tavily `query` chunking measured live
-2026-11-23):
+Provider references:
 [Tavily Search](https://docs.tavily.com/api-reference/endpoint/search),
 [Tavily Extract](https://docs.tavily.com/api-reference/endpoint/extract),
-[SearXNG Search API](https://docs.searxng.org/dev/search_api.html), and
-[Firecrawl v2](https://docs.firecrawl.dev/migrate-to-v2).
+[SearXNG Search API](https://docs.searxng.org/dev/search_api.html),
+[Firecrawl Search](https://docs.firecrawl.dev/api-reference/endpoint/search), and
+[Firecrawl Scrape](https://docs.firecrawl.dev/api-reference/endpoint/scrape).
