@@ -5,6 +5,11 @@ Search the web, read selected pages as Markdown, and look up files, issues,
 and pull requests on GitHub. The reader limits how much text each page adds
 to the model's context.
 
+> **Self-host the entire search-and-read workflow.** Run SearXNG for search and
+> Firecrawl for Markdown extraction on your own infrastructure, without relying
+> on a hosted search or scraping API. Your services still contact search engines
+> and target websites. [Self-hosting guide](docs/self-hosting.md)
+
 ## Install
 
 You need **Node.js ≥22.13.0**, npm, and a client that can launch local MCP servers

@@ -4,6 +4,13 @@
 
 Nothing yet.
 
+## 0.9.1
+
+### Documentation
+
+- Highlight how to self-host both web search and Markdown page reading in the
+  README, with a link to the self-hosting guide.
+
 ## 0.9.0
 
 ### Added

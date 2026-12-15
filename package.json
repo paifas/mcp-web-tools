@@ -1,6 +1,6 @@
 {
   "name": "mcp-web-tools",
-  "version": "0.9.0",
+  "version": "0.9.1",
   "description": "Web search, Markdown page reads, and GitHub sources for MCP assistants.",
   "mcpName": "io.github.paifas/mcp-web-tools",
   "type": "module",
